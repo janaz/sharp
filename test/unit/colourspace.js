@@ -5,10 +5,56 @@
 
 const { suite, test } = require('node:test');
 
+const zlib = require('node:zlib');
+
 const sharp = require('../../');
 const fixtures = require('../fixtures');
 
+// revizly: a flat 16x16 RGB PNG of `rgb` whose colour space is signalled only by a cICP chunk
+const cicpPng = async (rgb, primaries, transfer) => {
+  const png = await sharp({ create: { width: 16, height: 16, channels: 3, background: { r: rgb[0], g: rgb[1], b: rgb[2] } } })
+    .png()
+    .toBuffer();
+  const body = Buffer.from([...Buffer.from('cICP'), primaries, transfer, 0, 1]);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(zlib.crc32(body));
+  const chunk = Buffer.concat([Buffer.from([0, 0, 0, 4]), body, crc]);
+  const ihdrEnd = 8 + 8 + 13 + 4;
+  return Buffer.concat([png.subarray(0, ihdrEnd), chunk, png.subarray(ihdrEnd)]);
+};
+
+// BT.2020 primaries with the BT.709/BT.2020 transfer -> sRGB
+const bt2020ToSrgb = (rgb) => {
+  const lin = (v) => { v /= 255; return v < 0.081 ? v / 4.5 : ((v + 0.099) / 1.099) ** (1 / 0.45); };
+  const m = [[1.6605, -0.5876, -0.0728], [-0.1246, 1.1329, -0.0083], [-0.0182, -0.1006, 1.1187]];
+  const enc = (l) => { l = Math.min(1, Math.max(0, l)); return 255 * (l <= 0.0031308 ? 12.92 * l : 1.055 * l ** (1 / 2.4) - 0.055); };
+  const l = rgb.map(lin);
+  return m.map((row) => enc(row[0] * l[0] + row[1] * l[1] + row[2] * l[2]));
+};
+
 suite('Colour space conversion', () => {
+  test('revizly: CICP-only BT.2020 input is converted to sRGB, no cICP written', async (t) => {
+    const rgb = [100, 180, 60];
+    const input = await cicpPng(rgb, 9, 14);
+    const want = bt2020ToSrgb(rgb);
+    for (const format of ['png', 'jpeg', 'webp']) {
+      const out = await sharp(input).resize(8).toFormat(format, { quality: 100 }).toBuffer();
+      if (format === 'png') {
+        t.assert.strictEqual(out.includes(Buffer.from('cICP')), false);
+      }
+      const { data } = await sharp(out).raw().toBuffer({ resolveWithObject: true });
+      for (let c = 0; c < 3; c++) {
+        t.assert.ok(Math.abs(data[c] - want[c]) <= 4, `${format}: got ${[...data.subarray(0, 3)]}, want ${want}`);
+      }
+    }
+  });
+
+  test('revizly: sRGB-signalled CICP input is unchanged', async (t) => {
+    const out = await sharp(await cicpPng([100, 180, 60], 1, 13)).resize(8).png().toBuffer();
+    const { data } = await sharp(out).raw().toBuffer({ resolveWithObject: true });
+    t.assert.deepStrictEqual([...data.subarray(0, 3)], [100, 180, 60]);
+  });
+
   test('To greyscale', async (t) => {
     t.plan(1);
     const { info } = await sharp(fixtures.inputJpg)
