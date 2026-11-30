@@ -417,7 +417,13 @@ namespace sharp {
   VImage RemoveGainMap(VImage image);
 
   /*
-    Remove CICP and gain map parameters (libvips 8.19 HDR signalling): SDR, ICC-only output.
+    Convert a CICP-only RGB image (no ICC profile, not sRGB-signalled) to sRGB / rgb16.
+  */
+  VImage CicpToSrgb(VImage image);
+
+  /*
+    Convert CICP-only images to sRGB (CicpToSrgb), then remove CICP and gain map parameters
+    (libvips 8.19 HDR signalling): SDR, ICC-only output.
   */
   VImage RemoveHdrSignalling(VImage image);
 

@@ -1188,15 +1188,42 @@ namespace sharp {
   }
 
   /*
-    revizly: drop the HDR signalling libvips 8.19 loaders attach, so output stays SDR and
+    revizly: an RGB image whose colour space comes only from CICP (no ICC profile, e.g. a
+    PNG cICP chunk with BT.2020 primaries) is first converted to sRGB (rgb16 when 16-bit),
+    as resizer-rs does: dropping the fields alone made those pixels sRGB, washed out. HDR
+    transfers (PQ, HLG) map reference white to 1.0 and clip, so output stays SDR.
+    sRGB-signalled (primaries 1, transfer 13) and ICC-tagged images are left alone.
+
+    Then drop the HDR signalling libvips 8.19 loaders attach, so output stays SDR and
     ICC-managed as with libvips 8.18:
     - CICP (e.g. JPEG XL attaches matrix 0 for RGB), which savers write: heifsave hands
       matrix 0 to SVT-AV1, which rejects it for 4:2:0 ("SVT-AV1 error");
     - gain map parameters, which make CICP-capable savers (PNG, HEIF/AVIF, JXL) apply the
       gain map and write BT.2020/PQ HDR instead of the SDR image.
   */
+  VImage CicpToSrgb(VImage image) {
+    if (image.get_typeof("cicp-colour-primaries") != G_TYPE_INT ||
+      image.get_typeof("cicp-transfer-characteristics") != G_TYPE_INT) {
+      return image;
+    }
+    int const primaries = image.get_int("cicp-colour-primaries");
+    int const transfer = image.get_int("cicp-transfer-characteristics");
+    VipsInterpretation const interpretation = image.interpretation();
+    if (HasProfile(image) || (primaries == 1 && transfer == 13) || image.bands() < 3 ||
+      (interpretation != VIPS_INTERPRETATION_sRGB && interpretation != VIPS_INTERPRETATION_RGB16)) {
+      return image;
+    }
+    try {
+      return image.CICP2scRGB().colourspace(interpretation);
+    } catch (vips::VError const &) {
+      // keep the previous behaviour (pixels taken as sRGB) rather than fail the request
+      vips_error_clear();
+      return image;
+    }
+  }
+
   VImage RemoveHdrSignalling(VImage image) {
-    VImage copy = image.copy();
+    VImage copy = CicpToSrgb(image).copy();
     for (char const *field : {
       "cicp-colour-primaries", "cicp-transfer-characteristics", "cicp-matrix-coefficients",
       "cicp-full-range-flag", "gainmap-max-content-boost", "gainmap-min-content-boost",
