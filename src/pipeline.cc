@@ -315,6 +315,8 @@ class PipelineWorker : public Napi::AsyncWorker {
             // Reload SVG file
             image = VImage::svgload(const_cast<char*>(baton->input->file.data()), option);
           }
+          // loaded at 72 dpi (see GetOptionsForImageType), so record the requested density
+          image = sharp::SetDensity(image, baton->input->density);
           if (image.width() > 32767 || image.height() > 32767) {
             throw std::runtime_error("Input SVG image will exceed 32767x32767 pixel limit when scaled");
           }

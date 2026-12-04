@@ -431,8 +431,11 @@ namespace sharp {
     }
     switch (imageType) {
       case ImageType::SVG:
-        // libvips 8.19+ only uses dpi for physical units, so scale to render at the requested density
-        option->set("dpi", descriptor->density)
+        // libvips 8.19+ only uses dpi for physical units (mm, in, pt) and scale for everything,
+        // so load at 72 dpi and scale by density/72: px and physical units then both render at
+        // the requested density, as with libvips 8.18 (dpi=density as well would scale physical
+        // units twice). SetDensity records the requested density after load.
+        option->set("dpi", 72.0)
               ->set("scale", descriptor->density / 72.0)
               ->set("stylesheet", descriptor->svgStylesheet.data())
               ->set("high_bitdepth", descriptor->svgHighBitdepth);

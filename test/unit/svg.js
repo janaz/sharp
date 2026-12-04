@@ -103,6 +103,17 @@ suite('SVG input', () => {
     }
   });
 
+  test('Convert SVG with physical units at 300DPI without double scaling', async (t) => {
+    t.plan(3);
+    const { info } = await sharp(fixtures.inputSvgUnits, { density: 300 })
+      .toBuffer({ resolveWithObject: true });
+    // 100mm at 300DPI
+    t.assert.strictEqual(1182, info.width);
+    t.assert.strictEqual(1182, info.height);
+    const { density } = await sharp(fixtures.inputSvgUnits, { density: 300 }).metadata();
+    t.assert.strictEqual(300, density);
+  });
+
   test('Convert SVG with embedded images to PNG, respecting dimensions', async (t) => {
     if (fixtures.isLsan) return t.skip('LSAN');
     t.plan(4);
