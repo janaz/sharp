@@ -92,15 +92,26 @@ suite('SVG input', () => {
 
   test('Convert SVG to PNG at 14.4DPI', async (t) => {
     t.plan(3);
-    const { data, info } = await sharp(fixtures.inputSvg, { density: 14.4 })
+    const { data, info } = await sharp(fixtures.inputSvgUnits, { density: 14.4 })
       .toFormat('png')
       .toBuffer({ resolveWithObject: true });
     t.assert.strictEqual('png', info.format);
-    t.assert.strictEqual(20, info.width);
-    t.assert.strictEqual(20, info.height);
+    t.assert.strictEqual(57, info.width);
+    t.assert.strictEqual(57, info.height);
     if (fixtures.isLittleEndian) {
       await fixtures.assertSimilar(fixtures.expected('svg14.4.png'), data);
     }
+  });
+
+  test('Convert SVG with physical units at 300DPI without double scaling', async (t) => {
+    t.plan(3);
+    const { info } = await sharp(fixtures.inputSvgUnits, { density: 300 })
+      .toBuffer({ resolveWithObject: true });
+    // 100mm at 300DPI
+    t.assert.strictEqual(1182, info.width);
+    t.assert.strictEqual(1182, info.height);
+    const { density } = await sharp(fixtures.inputSvgUnits, { density: 300 }).metadata();
+    t.assert.strictEqual(300, density);
   });
 
   test('Convert SVG with embedded images to PNG, respecting dimensions', async (t) => {
