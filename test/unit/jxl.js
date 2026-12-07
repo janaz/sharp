@@ -5,6 +5,8 @@
 
 const { suite, test } = require('node:test');
 
+const exifReader = require('exif-reader');
+
 const sharp = require('../../');
 const fixtures = require('../fixtures');
 
@@ -114,6 +116,25 @@ suite('JXL', () => {
     t.assert.throws(() => {
       sharp().jxl({ effort: 'fail' });
     });
+  });
+  test('EXIF metadata round-trips via brotli-compressed box', async (t) => {
+    // [revizly] libjxl brotli-compresses Exif/XMP boxes. A brotli build without its
+    // static dictionary (BROTLI_EXTERNAL_DICTIONARY_DATA) segfaults here on encode
+    // and fails to decode such files (sharp-libvips 1.0.66 regression).
+    t.plan(3);
+    const data = await sharp(fixtures.inputJpgWithExif)
+      .withExif({ IFD0: { Copyright: 'revizly', Software: 'sharp' } })
+      .jxl({ effort: 1 })
+      .toBuffer();
+    const { format, exif } = await sharp(data).metadata();
+    t.assert.strictEqual(format, 'jxl');
+    const { Image } = exifReader(exif);
+    t.assert.deepStrictEqual({ copyright: Image.Copyright, software: Image.Software }, {
+      copyright: 'revizly',
+      software: 'sharp'
+    });
+    const { info } = await sharp(data).png().toBuffer({ resolveWithObject: true });
+    t.assert.strictEqual(info.format, 'png');
   });
   test('invalid loop throws', (t) => {
     t.plan(2);
