@@ -155,7 +155,7 @@ suite('libvips binaries', () => {
     test('arch', (t) => {
       t.plan(1);
       const [, arch] = libvips.runtimePlatformArch().split('-');
-      t.assert.strictEqual(true, ['arm', 'arm64', 'ia32', 'x64', 'ppc64'].includes(arch));
+      t.assert.strictEqual(true, ['arm', 'arm64', 'x64', 'ppc64'].includes(arch));
     });
     test('isUnsupportedNodeRuntime', (t) => {
       t.plan(1);

@@ -282,9 +282,7 @@ class PipelineWorker : public Napi::AsyncWorker {
           image = VImage::jpegload(const_cast<char*>(baton->input->file.data()), option);
         }
       } else if (scale != 1.0) {
-        // SVG scale is relative to the density-scaled size of the original input
-        const double loadScale = inputImageType == sharp::ImageType::SVG ? scale * baton->input->density / 72.0 : scale;
-        vips::VOption *option = GetOptionsForImageType(inputImageType, baton->input)->set("scale", loadScale);
+        vips::VOption *option = GetOptionsForImageType(inputImageType, baton->input)->set("scale", scale);
         if (inputImageType == sharp::ImageType::WEBP) {
           if (baton->input->buffer != nullptr) {
             // Reload WebP buffer
@@ -315,8 +313,6 @@ class PipelineWorker : public Napi::AsyncWorker {
             // Reload SVG file
             image = VImage::svgload(const_cast<char*>(baton->input->file.data()), option);
           }
-          // loaded at 72 dpi (see GetOptionsForImageType), so record the requested density
-          image = sharp::SetDensity(image, baton->input->density);
           if (image.width() > 32767 || image.height() > 32767) {
             throw std::runtime_error("Input SVG image will exceed 32767x32767 pixel limit when scaled");
           }
@@ -1290,12 +1286,17 @@ class PipelineWorker : public Napi::AsyncWorker {
         } else if (baton->formatOut == "jxl" ||
           (baton->formatOut == "input" && inputImageType == sharp::ImageType::JXL)) {
           // Write JXL to buffer
+          if (baton->jxlEffort == 1 && baton->jxlLossless) {
+            image = image.copy_memory();
+          }
           VipsArea *area = reinterpret_cast<VipsArea*>(image.jxlsave_buffer(VImage::option()
             ->set("keep", baton->keepMetadata)
             ->set("distance", baton->jxlDistance)
             ->set("tier", baton->jxlDecodingTier)
+            ->set("bitdepth", baton->jxlBitdepth)
             ->set("effort", baton->jxlEffort)
-            ->set("lossless", baton->jxlLossless)));
+            ->set("lossless", baton->jxlLossless)
+            ->set("interlace", baton->jxlProgressive)));
           baton->bufferOut = static_cast<char*>(area->data);
           baton->bufferOutLength = area->length;
           area->free_fn = nullptr;
@@ -1487,12 +1488,17 @@ class PipelineWorker : public Napi::AsyncWorker {
         } else if (baton->formatOut == "jxl" || (mightMatchInput && isJxl) ||
           (willMatchInput && inputImageType == sharp::ImageType::JXL)) {
           // Write JXL to file
+          if (baton->jxlEffort == 1 && baton->jxlLossless) {
+            image = image.copy_memory();
+          }
           image.jxlsave(const_cast<char*>(baton->fileOut.data()), VImage::option()
             ->set("keep", baton->keepMetadata)
             ->set("distance", baton->jxlDistance)
             ->set("tier", baton->jxlDecodingTier)
+            ->set("bitdepth", baton->jxlBitdepth)
             ->set("effort", baton->jxlEffort)
-            ->set("lossless", baton->jxlLossless));
+            ->set("lossless", baton->jxlLossless)
+            ->set("interlace", baton->jxlProgressive));
           baton->formatOut = "jxl";
         } else if (baton->formatOut == "dz" || isDz || isDzZip) {
           // Write DZ to file
@@ -2076,8 +2082,10 @@ Napi::Value pipeline(const Napi::CallbackInfo& info) {
   baton->heifEncoder = sharp::AttrAsStr(options, "heifEncoder");
   baton->jxlDistance = sharp::AttrAsDouble(options, "jxlDistance");
   baton->jxlDecodingTier = sharp::AttrAsUint32(options, "jxlDecodingTier");
+  baton->jxlBitdepth = sharp::AttrAsUint32(options, "jxlBitdepth");
   baton->jxlEffort = sharp::AttrAsUint32(options, "jxlEffort");
   baton->jxlLossless = sharp::AttrAsBool(options, "jxlLossless");
+  baton->jxlProgressive = sharp::AttrAsBool(options, "jxlProgressive");
   baton->rawDepth = sharp::AttrAsEnum<VipsBandFormat>(options, "rawDepth", VIPS_TYPE_BAND_FORMAT);
   baton->tileSize = sharp::AttrAsUint32(options, "tileSize");
   baton->tileOverlap = sharp::AttrAsUint32(options, "tileOverlap");
