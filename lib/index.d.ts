@@ -36,7 +36,7 @@ declare type ColorLike = import('@img/colour').ColorLike;
 
 /**
  * Creates a sharp instance from an image
- * @param input Buffer containing JPEG, PNG, WebP, AVIF, GIF, SVG, TIFF or raw pixel image data, or String containing the path to an JPEG, PNG, WebP, AVIF, GIF, SVG or TIFF image file.
+ * @param input Buffer containing JPEG, PNG, WebP, AVIF, JPEG-XL, GIF, SVG, TIFF or raw pixel image data, or String containing the path to an JPEG, PNG, WebP, AVIF, JPEG-XL, GIF, SVG or TIFF image file.
  * @param options Object with optional attributes.
  * @throws {Error} Invalid parameters
  * @returns A sharp instance that can be used to chain operations
@@ -637,7 +637,7 @@ declare namespace sharp {
 
         /**
          * Write output image data to a file.
-         * If an explicit output format is not selected, it will be inferred from the extension, with JPEG, PNG, WebP, AVIF, TIFF, DZI, and libvips' V format supported.
+         * If an explicit output format is not selected, it will be inferred from the extension, with JPEG, PNG, WebP, AVIF, JPEG-XL, TIFF, DZI, and libvips' V format supported.
          * Note that raw pixel data is only supported for buffer output.
          * @param fileOut The path to write the image data to.
          * @param callback Callback function called on completion with two arguments (err, info).  info contains the output image format, size (bytes), width, height and channels.
@@ -655,7 +655,7 @@ declare namespace sharp {
         toFile(fileOut: string): Promise<OutputInfo>;
 
         /**
-         * Write output to a Buffer. JPEG, PNG, WebP, AVIF, TIFF, GIF and RAW output are supported.
+         * Write output to a Buffer. JPEG, PNG, WebP, AVIF, JPEG-XL, TIFF, GIF and raw pixel data output are supported.
          * By default, the format will match the input image, except SVG input which becomes PNG output.
          * @param callback Callback function called on completion with three arguments (err, buffer, info).
          * @returns A sharp instance that can be used to chain operations
@@ -663,7 +663,7 @@ declare namespace sharp {
         toBuffer(callback: (err: Error, buffer: Buffer<ArrayBuffer>, info: OutputInfo) => void): Sharp;
 
         /**
-         * Write output to a Buffer. JPEG, PNG, WebP, AVIF, TIFF, GIF and RAW output are supported.
+         * Write output to a Buffer. JPEG, PNG, WebP, AVIF, JPEG-XL, TIFF, GIF and raw pixel data output are supported.
          * By default, the format will match the input image, except SVG input which becomes PNG output.
          * The underlying `ArrayBuffer` may be marked as non-transferable by some JavaScript runtimes.
          * @param options resolve options
@@ -673,7 +673,7 @@ declare namespace sharp {
         toBuffer(options?: { resolveWithObject: false }): Promise<Buffer<ArrayBuffer>>;
 
         /**
-         * Write output to a Buffer. JPEG, PNG, WebP, AVIF, TIFF, GIF and RAW output are supported.
+         * Write output to a Buffer. JPEG, PNG, WebP, AVIF, JPEG-XL, TIFF, GIF and raw pixel data output are supported.
          * By default, the format will match the input image, except SVG input which becomes PNG output.
          * The underlying `ArrayBuffer` may be marked as non-transferable by some JavaScript runtimes.
          * @param options resolve options
@@ -683,7 +683,7 @@ declare namespace sharp {
         toBuffer(options: { resolveWithObject: true }): Promise<{ data: Buffer<ArrayBuffer>; info: OutputInfo }>;
 
         /**
-         * Write output to a Uint8Array backed by a transferable ArrayBuffer. JPEG, PNG, WebP, AVIF, TIFF, GIF and RAW output are supported.
+         * Write output to a Uint8Array backed by a transferable ArrayBuffer. JPEG, PNG, WebP, AVIF, JPEG-XL, TIFF, GIF and raw pixel data output are supported.
          * By default, the format will match the input image, except SVG input which becomes PNG output.
          * @returns A promise that resolves with an object containing the Uint8Array data and an info object containing the output image format, size (bytes), width, height and channels
          */
@@ -1413,8 +1413,12 @@ declare namespace sharp {
         quality?: number;
         /** Target decode speed tier, between 0 (highest quality) and 4 (lowest quality) (optional, default 0) */
         decodingTier?: number;
+        /** Bit depth, one of 8, 10, 12 or 16 (optional, default 8) */
+        bitdepth?: number | undefined;
         /** Use lossless compression (optional, default false) */
         lossless?: boolean;
+        /** Use progressive (interlace) scan (optional, default false) */
+        progressive?: boolean | undefined;
         /** CPU effort, between 1 (fastest) and 9 (slowest) (optional, default 7) */
         effort?: number | undefined;
     }

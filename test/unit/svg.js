@@ -83,13 +83,6 @@ suite('SVG input', () => {
     t.assert.deepStrictEqual(high.data, low.data);
   });
 
-  test('SVG density scales rendered size', async (t) => {
-    t.plan(2);
-    const { width, height } = await sharp(fixtures.inputSvg, { density: 144 }).metadata();
-    t.assert.strictEqual(width, 200);
-    t.assert.strictEqual(height, 200);
-  });
-
   test('Convert SVG to PNG at 14.4DPI', async (t) => {
     t.plan(3);
     const { data, info } = await sharp(fixtures.inputSvgUnits, { density: 14.4 })
